@@ -57,3 +57,4 @@ void printTree(size_t level, const char * indexName);
 void replaceExtensionByIdx(const char * fileName, char * indexName);
 
 #endif /* CODE_V2_UTILS_H */
+
