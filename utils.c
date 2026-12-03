@@ -172,18 +172,18 @@ bool findKey(const char *book_id, const char *indexName,
 bool addIndexEntry(char *book_id, int bookOffset, char const *indexName)
 {
     FILE *f;
-    int root;            /* nodo raiz */
-    int deleted;         /* primer nodo borrado (-1 si no hay) */
-    int current;         /* nodo que se esta mirando al bajar */
-    int parent = -1;     /* ultimo nodo visitado */
+    int root;          
+    int deleted;        
+    int current;      
+    int parent = -1;   
     int cmp;
-    int side = 0;        /* 0 = el nuevo va a la izquierda, 1 = a la derecha */
-    int new_id;          /* id donde se guarda el nodo nuevo */
-    int next_deleted;    /* siguiente nodo borrado (para la cabecera) */
+    int side = 0;    
+    int new_id;    
+    int next_deleted;   
     long pos;
     long file_size;
-    Node n;              /* nodo que se lee */
-    Node nuevo;          /* nodo que se crea */
+    Node n;            
+    Node nuevo;      
 
     f = fopen(indexName, "r+b");
     if (f == NULL)
@@ -200,7 +200,6 @@ bool addIndexEntry(char *book_id, int bookOffset, char const *indexName)
         return false;
     }
 
-    /* 1) Buscar el punto de insercion (y detectar claves repetidas) */
     current = root;
     while (current != -1)
     {
@@ -232,11 +231,9 @@ bool addIndexEntry(char *book_id, int bookOffset, char const *indexName)
         }
     }
 
-    /* 2) Decidir donde se guarda el nodo nuevo */
     next_deleted = deleted;
     if (deleted != -1)
     {
-        /* reutilizar el primer nodo borrado: su campo left guarda el siguiente */
         new_id = deleted;
         pos = INDEX_HEADER_SIZE + new_id * sizeof(Node);
         fseek(f, pos, SEEK_SET);
@@ -250,13 +247,11 @@ bool addIndexEntry(char *book_id, int bookOffset, char const *indexName)
     }
     else
     {
-        /* ampliar el fichero: el id nuevo es el numero de nodos actual */
         fseek(f, 0, SEEK_END);
         file_size = ftell(f);
         new_id = (int)((file_size - INDEX_HEADER_SIZE) / sizeof(Node));
     }
 
-    /* 3) Escribir el nodo nuevo */
     memset(&nuevo, 0, sizeof(Node));
     memcpy(nuevo.book_id, book_id, PK_SIZE);
     nuevo.left = -1;
@@ -267,7 +262,6 @@ bool addIndexEntry(char *book_id, int bookOffset, char const *indexName)
     fseek(f, pos, SEEK_SET);
     fwrite(&nuevo, sizeof(Node), 1, f);
 
-    /* 4) Enlazar con el padre, o fijar la raiz si el arbol estaba vacio */
     if (parent == -1)
     {
         fseek(f, 0, SEEK_SET);
@@ -286,7 +280,6 @@ bool addIndexEntry(char *book_id, int bookOffset, char const *indexName)
         fwrite(&n, sizeof(Node), 1, f);
     }
 
-    /* 5) Actualizar la cadena de borrados en la cabecera */
     fseek(f, sizeof(int), SEEK_SET);
     fwrite(&next_deleted, sizeof(int), 1, f);
 
