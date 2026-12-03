@@ -21,7 +21,8 @@ typedef struct node {
 */
 
 void use(char * tableName);
-int print(char * tableName);
+bool insert(Book * book, const char * tableName, const char * indexName);
+bool print(char * tableName);
 int exit_menu();
 
 int main() {
@@ -42,10 +43,13 @@ int main() {
                 use(*tableName);
                 break;
             case 2:
+                insert(book, *tableName, "index.idx");
                 break;
             case 3:
+                print(*tableName);
                 break;
             case 4:
+                exit_menu();
                 break;
             default:
                 printf("Enter a valid option\n");
@@ -71,7 +75,6 @@ void use(char * tableName) {
 }
 
 bool insert(Book *book, const char * tableName, const char * indexName) {
-    int flag = 0;
     char bk_id[PK_SIZE + 2] = "";
     char bk_title[512] = "";
 
@@ -105,6 +108,38 @@ bool insert(Book *book, const char * tableName, const char * indexName) {
         return false;
     }
 
+    return true;
+}
+
+bool print(char * tableName) {
+    if (tableName == NULL) {
+        printf("ERROR: You haven't used the command Use\n");
+        return false;
+    }
+
+    FILE *f = fopen(tableName, "rb");
+    if (f == NULL) {
+        printf("ERROR: Could not open the table file\n");
+        return false;
+    }
+
+    int data;
+    while (fread(&data, sizeof(int), 1, f) == 1) {
+        if (data != -1) {
+            Book book;
+            fseek(f, data, SEEK_SET);
+            fread(book.book_id, PK_SIZE, 1, f);
+            fread(&book.title_len, sizeof(size_t), 1, f);
+            book.title = malloc(book.title_len + 1);
+            fread(book.title, 1, book.title_len, f);
+            book.title[book.title_len] = '\0';
+
+            printf("Book ID: %.*s, Title: %s\n", PK_SIZE, book.book_id, book.title);
+            free(book.title);
+        }
+    }
+
+    fclose(f);
     return true;
 }
 

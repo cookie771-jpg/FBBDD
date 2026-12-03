@@ -1,4 +1,6 @@
 #include "utils.h"
+#include <stdio.h>
+#include <stdbool.h>
 #include <string.h>
 
 int no_deleted_registers = NO_DELETED_REGISTERS;
@@ -298,7 +300,7 @@ bool addTableEntry(Book * book, const char * tableName, const char * indexName)
     int bookOffset = 0;
     int lenTitle = 0;
 
-    if (book == NULL || tableName == NULL || indexName == NULL) {
+    if (book == NULL || tableName == NULL || indexName == NULL || book->title == NULL) {
         printf("ERROR: an argument is invalid\n");
         return false;
     }
@@ -329,14 +331,183 @@ bool addTableEntry(Book * book, const char * tableName, const char * indexName)
             }
             return false;
         }
+
+        bookOffset = ftell(f);
+
+        if (bookOffset == -1) {
+            if (fclose(f) != 0) {
+                return false;
+            }
+            return false;
+        }
     }
+
     else { /* Hay borrados */
-        int prevOffset = 0;
+        int actualOffset = 0; /* actual borrado */
+        int nextOffset = 0; /* siguiente borrado */
+        int deletedLen = 0; /* longitud del registro borrado */
+
+        int remaining = 0; /* bytes */
+        
+        int newDeletedOffset = 0;
+        int newDeletedLen = 0;
+
+        while (data != -1) {
+            if (fseek(f, data, SEEK_SET) != 0) {
+                fclose(f);
+                return false;
+            }
+
+            /* Leemos el puntero al siguiente borrado */
+            if (fread(&nextOffset, sizeof(int), 1, f) != 1) {
+                if (fclose(f) != 0) {
+                    return false;
+                }
+                return false;
+            }
+
+            /* Leemos la longitud del registro borrado */
+            if (fread(&deletedLen, sizeof(int), 1, f) != 1) {
+                if (fclose(f) != 0) {
+                    return false;
+                }
+                return false;
+            }
+
+            remaining = deletedLen - lenTitle;
+
+            if (remaining == 0) {
+
+                bookOffset = data;
+
+                /* Eliminamos el hueco de la lista */
+                if (fseek(f, actualOffset, SEEK_SET) != 0) {
+                    if (fclose(f) != 0) {
+                        return false;
+                    }
+                    return false;
+                }
+
+                if (fwrite(&nextOffset, sizeof(int), 1, f) != 1) {
+                    if (fclose(f) != 0) {
+                        return false;
+                    }
+                    return false;
+                }
+                break;
+            }
+
+            else if (remaining >= PK_SIZE + (int)sizeof(int)) {
+
+                bookOffset = data;
+
+                /* Calculamos el nuevo registro borrado */
+                newDeletedOffset = data + PK_SIZE + sizeof(int) + lenTitle;
+
+                newDeletedLen = remaining - PK_SIZE - sizeof(int);
+
+                /* Escribimos el nuevo registro borrado */
+                if (fseek(f, newDeletedOffset, SEEK_SET) != 0) {
+                    if (fclose(f) != 0) {
+                        return false;
+                    }
+                    return false;
+                }
+
+                if (fwrite(&nextOffset, sizeof(int), 1, f) != 1) {
+                    if (fclose(f) != 0) {
+                        return false;
+                    }
+                    return false;
+                }
+
+                if (fwrite(&newDeletedLen, sizeof(int), 1, f) != 1) {
+                    if (fclose(f) != 0) {
+                        return false;
+                    }
+                    return false;
+                }
+
+                /* Actualizamos el puntero anterior */
+                if (fseek(f, actualOffset, SEEK_SET) != 0) {
+                    if (fclose(f) != 0) {
+                        return false;
+                    }
+                    return false;
+                }
+
+                if (fwrite(&newDeletedOffset, sizeof(int), 1, f) != 1) {
+                    if (fclose(f) != 0) {
+                        return false;
+                    }
+                    return false;
+                }
+
+                break;
+            }
+
+            actualOffset = data;
+            data = nextOffset;
+        }
+
+        if (data == -1) {
+
+            if (fseek(f, 0, SEEK_END) != 0) {
+                if (fclose(f) != 0) {
+                    return false;
+                }
+                return false;
+            }
+
+            bookOffset = ftell(f);
+
+            if (bookOffset == -1) {
+                if (fclose(f) != 0) {
+                    return false;
+                }
+                return false;
+            }
+        }
     }
 
+    if (fseek(f, bookOffset, SEEK_SET) != 0) {
+        if (fclose(f) != 0) {
+            return false;
+        }
+        return false;
+    }
 
+    /* Escribimos la clave primaria */
+    if (fwrite(book->book_id, PK_SIZE, 1, f) != 1) {
+        if (fclose(f) != 0) {
+            return false;
+        }
+        return false;
+    }
 
+    /* Escribimos la longitud del titulo */
+    if (fwrite(&lenTitle, sizeof(int), 1, f) != 1) {
+        if (fclose(f) != 0) {
+            return false;
+        }
+        return false;
+    }
 
+    /* Escribimos el titulo */
+    if (fwrite(book->title, 1, lenTitle, f) != (size_t)lenTitle) {
+        if (fclose(f) != 0) {
+            return false;
+        }
+        return false;
+    }
 
+    if (fclose(f) != 0) {
+        return false;
+    }
 
+    if (addIndexEntry(book->book_id, bookOffset, indexName) == false) {
+        return false;
+    }
+
+    return true;
 }
