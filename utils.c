@@ -5,6 +5,14 @@
 
 int no_deleted_registers = NO_DELETED_REGISTERS;
 
+/**
+ * @brief Construye el nombre del fichero de indice cambiando la extension del
+ *        nombre de un fichero por ".idx".
+ * @param fileName nombre del fichero de datos (por ejemplo "books.dat")
+ * @param indexName donde se guarda el nombre resultante (por ejemplo "books.idx")
+ * @author Ziqi Zhoulin
+ * @date 02/12/2026
+ */
 void replaceExtensionByIdx(const char *fileName, char *indexName)
 {
     char *name;
@@ -17,6 +25,14 @@ void replaceExtensionByIdx(const char *fileName, char *indexName)
     strcat(indexName, ".idx");
 }
 
+/**
+ * @brief Crea el fichero de datos si no existe, con la cabecera a -1 (sin
+ *        registros borrados). Si ya existe, no lo modifica.
+ * @param tableName nombre del fichero de datos
+ * @return true si el fichero se creo o ya existia, false si no se pudo crear
+ * @author Ziqi Zhoulin
+ * @date 02/12/2026
+ */
 bool createTable(const char *tableName)
 {
     FILE *f;
@@ -40,6 +56,14 @@ bool createTable(const char *tableName)
     return true;
 }
 
+/**
+ * @brief Crea el fichero de indice si no existe, con la cabecera a -1, -1 (sin
+ *        raiz y sin nodos borrados). Si ya existe, no lo modifica.
+ * @param indexName nombre del fichero de indice
+ * @return true si el fichero se creo o ya existia, false si no se pudo crear
+ * @author Ziqi Zhoulin
+ * @date 02/12/2026
+ */
 bool createIndex(const char *indexName)
 {
     FILE *f;
@@ -64,6 +88,17 @@ bool createIndex(const char *indexName)
     return true;
 }
 
+/**
+ * @brief Lee del disco el nodo node_id, lo imprime y se llama a si misma con sus
+ *        hijos izquierdo y derecho (preorden), sin bajar mas de level.
+ * @param _level profundidad actual (0 para la raiz)
+ * @param level profundidad maxima que se imprime
+ * @param indexFileHandler fichero de indice, ya abierto para lectura
+ * @param node_id numero del nodo que se imprime
+ * @param side 'l' o 'r' segun la rama, o ' ' para la raiz
+ * @author Ziqi Zhoulin
+ * @date 02/12/2026
+ */
 void printnode(size_t _level, size_t level,
                FILE *indexFileHandler, int node_id, char side)
 {
@@ -93,6 +128,14 @@ void printnode(size_t _level, size_t level,
     return;
 }
 
+/**
+ * @brief Imprime el arbol binario de busqueda guardado en el fichero de indice,
+ *        un nodo por linea, en preorden y hasta la profundidad indicada.
+ * @param level profundidad maxima que se imprime (0 imprime solo la raiz)
+ * @param indexName nombre del fichero de indice
+ * @author Ziqi Zhoulin
+ * @date 02/12/2026
+ */
 void printTree(size_t level, const char *indexName)
 {
     FILE *f;
@@ -119,6 +162,17 @@ void printTree(size_t level, const char *indexName)
     return;
 }
 
+/**
+ * @brief Busca una clave en el indice bajando por el arbol desde la raiz.
+ * @param book_id clave a buscar (PK_SIZE caracteres, sin '\0' final)
+ * @param indexName nombre del fichero de indice
+ * @param nodeIDOrDataOffset si se encuentra la clave, el offset de su registro en
+ *        el fichero de datos; si no, el ultimo nodo visitado (punto de insercion),
+ *        o -1 si el arbol esta vacio
+ * @return true si se encontro la clave, false en caso contrario
+ * @author Ziqi Zhoulin
+ * @date 02/12/2026
+ */
 bool findKey(const char *book_id, const char *indexName,
              int *nodeIDOrDataOffset)
 {
@@ -171,6 +225,16 @@ bool findKey(const char *book_id, const char *indexName,
     fclose(f);
     return false;
 }
+
+/**
+ * @brief Inserta una clave nueva en el indice. 
+ * @param book_id clave a insertar (PK_SIZE caracteres, sin '\0' final)
+ * @param bookOffset offset del registro indexado en el fichero de datos
+ * @param indexName nombre del fichero de indice
+ * @return true si se inserto la clave, false si ya existe o hubo un error
+ * @author Ziqi Zhoulin
+ * @date 02/12/2026
+ */
 bool addIndexEntry(char *book_id, int bookOffset, char const *indexName)
 {
     FILE *f;
@@ -290,8 +354,17 @@ bool addIndexEntry(char *book_id, int bookOffset, char const *indexName)
 }
 
 
-
-
+/**
+ * @brief Anade un libro al fichero de datos y despues al indice. Primero comprueba
+ *        que la clave no exista y escribe el registro en un hueco borrado
+ *        suficientemente grande o al final del fichero.
+ * @param book libro a anadir (clave, longitud del titulo y titulo)
+ * @param tableName nombre del fichero de datos
+ * @param indexName nombre del fichero de indice
+ * @return true si se anadio el libro, false si la clave ya existe o hubo un error
+ * @author José Miguel Romero 
+ * @date 02/12/2026
+ */
 bool addTableEntry(Book * book, const char * tableName, const char * indexName)
 {
     FILE *f = NULL;
