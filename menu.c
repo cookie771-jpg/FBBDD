@@ -29,7 +29,7 @@ int main() {
     /* se pasa de funcion a funcion (abrir y cerrar fichero)*/
     char tableName[CHAR_LENGTH] = "";
     int option;
-    Book * book = NULL;
+    Book book;
     /* Use: */
     do {
         printf("\n\n\n----  DATABASE OF  ----\n");
@@ -40,13 +40,13 @@ int main() {
         
         switch (option) {
             case 1:
-                use(*tableName);
+                use(tableName);
                 break;
             case 2:
-                insert(book, *tableName, "index.idx");
+                insert(&book, tableName, "index.idx");
                 break;
             case 3:
-                print(*tableName);
+                print(tableName);
                 break;
             case 4:
                 exit_menu();
@@ -59,19 +59,39 @@ int main() {
     return 0;
 }
 
-void use(char * tableName) {
+void use(char *tableName)
+{
+    char name[CHAR_LENGTH];
+
     if (tableName == NULL) {
+        printf("ERROR: Invalid argumen\n");
         return;
     }
 
-    printf("\nEnter the Table's name >");
-    fgets(tableName, CHAR_LENGTH, stdin);
-    getchar();
+    printf("\nEnter the Table's name > ");
 
-    if (createTable(tableName) == false) {
+    if (fgets(name, CHAR_LENGTH, stdin) == NULL) {
+        printf("Error: Could not read the tableName\n");
+        return;
+    }
+
+    name[strcspn(name, "\n")] = '\0';
+
+    if (strlen(name) == 0) {
         printf("ERROR: not valid tableName\n");
-    }    
-    return;
+        return;
+    }
+    else if (strcmp(name + strlen(name) - 4, ".dat") != 0) {
+        printf("ERROR: The extension must be .dat\n");
+        return;
+    }
+
+    if (createTable(name) == false) {
+        printf("ERROR: could not create the table\n");
+        return;
+    }
+
+    strcpy(tableName, name);
 }
 
 bool insert(Book *book, const char * tableName, const char * indexName) {
@@ -112,32 +132,19 @@ bool insert(Book *book, const char * tableName, const char * indexName) {
 }
 
 bool print(char * tableName) {
+    FILE *f = NULL;
+
     if (tableName == NULL) {
         printf("ERROR: You haven't used the command Use\n");
         return false;
     }
 
-    FILE *f = fopen(tableName, "rb");
-    if (f == NULL) {
+    if (!(f = fopen(tableName, "rb"))) {
         printf("ERROR: Could not open the table file\n");
         return false;
     }
 
-    int data;
-    while (fread(&data, sizeof(int), 1, f) == 1) {
-        if (data != -1) {
-            Book book;
-            fseek(f, data, SEEK_SET);
-            fread(book.book_id, PK_SIZE, 1, f);
-            fread(&book.title_len, sizeof(size_t), 1, f);
-            book.title = malloc(book.title_len + 1);
-            fread(book.title, 1, book.title_len, f);
-            book.title[book.title_len] = '\0';
 
-            printf("Book ID: %.*s, Title: %s\n", PK_SIZE, book.book_id, book.title);
-            free(book.title);
-        }
-    }
 
     fclose(f);
     return true;
